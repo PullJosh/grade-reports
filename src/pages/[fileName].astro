@@ -1,9 +1,9 @@
 ---
-import { loadGradebook, type Assignment } from "../../loadGradebook";
+import { loadGradebook, type Assignment, type Gradebook } from "../gradebook";
 import ActionSteps from "../components/ActionSteps.astro";
 import ProgressBar from "../components/ProgressBar.astro";
 
-import "../global.css";
+import "../styles/global.css";
 
 export function getStaticPaths() {
   return [
@@ -18,7 +18,7 @@ export function getStaticPaths() {
 // Welcome to Astro! Everything between these triple-dash code fences
 // is your "component frontmatter". It never runs in the browser.
 const fileName = Astro.params.fileName;
-const gradebook = await loadGradebook(`src/files/${fileName}.csv`);
+const gradebook: Gradebook = await loadGradebook(`src/files/${fileName}.csv`);
 
 function passRequirementMessage(targetToPass: number, confident = false) {
   if (targetToPass <= 0) {
@@ -71,11 +71,20 @@ console.log(gradebook);
   <body>
     {
       gradebook.students.map((student, index) => {
-        const scores = student.scores.sort((a, b) => {
-          const dateA = a.assignment.dueDate;
-          const dateB = b.assignment.dueDate;
-          return dateA.getTime() - dateB.getTime();
-        });
+        const scores = Object.entries(student.scores)
+          .map(([assignmentId, score]) => {
+            const assignment = gradebook.assignments.find(
+              (a) => a.id === assignmentId,
+            );
+            if (!assignment) return null;
+            return { ...score, assignment };
+          })
+          .filter((s) => !!s)
+          .sort((a, b) => {
+            const dateA = a.assignment.dueDate;
+            const dateB = b.assignment.dueDate;
+            return dateA.getTime() - dateB.getTime();
+          });
 
         const summativeScores = scores.filter(
           (score) => score.assignment.category === "SUM",
@@ -83,20 +92,20 @@ console.log(gradebook);
 
         const summativeUnder50 = summativeScores.filter(
           (score) =>
-            score.pointsEarned === null || // Users should be able to choose how asterisks (null) are treated
-            score.pointsEarned / score.assignment.maxPoints < 0.5,
+            score.points === null || // Users should be able to choose how asterisks (null) are treated
+            score.points / score.assignment.points < 0.5,
         );
 
         const summativePointsEarned = summativeScores.reduce(
           (acc, score) =>
-            acc + (score.pointsEarned ?? 0) * weighting(score.assignment),
+            acc + (score.points ?? 0) * weighting(score.assignment),
           0,
         );
         const summativeMaxPoints = summativeScores.reduce(
           (acc, score) =>
             acc +
             // Users should be able to choose how asterisks (null) are treated
-            (score.pointsEarned !== null ? score.assignment.maxPoints : 0) *
+            (score.points !== null ? score.assignment.points : 0) *
               weighting(score.assignment),
           0,
         );
@@ -111,8 +120,8 @@ console.log(gradebook);
         const summativePointsEarnedAfterActionSteps =
           summativePointsEarned +
           summativeScores
-            .filter((score) => score.pointsEarned === 0)
-            .map((score) => 0.8 * score.assignment.maxPoints)
+            .filter((score) => score.points === 0)
+            .map((score) => 0.8 * score.assignment.points)
             .reduce((a, b) => a + b, 0);
 
         const summativeAverageAfterActionSteps =
@@ -130,7 +139,7 @@ console.log(gradebook);
 
         const formativePointsEarned = formativeScores.reduce(
           (acc, score) =>
-            acc + (score.pointsEarned ?? 0) * weighting(score.assignment),
+            acc + (score.points ?? 0) * weighting(score.assignment),
           0,
         );
 
@@ -138,7 +147,7 @@ console.log(gradebook);
           (acc, score) =>
             acc +
             // Users should be able to choose how asterisks (null) are treated
-            (score.pointsEarned !== null ? score.assignment.maxPoints : 0) *
+            (score.points !== null ? score.assignment.points : 0) *
               weighting(score.assignment),
           0,
         );
@@ -155,7 +164,7 @@ console.log(gradebook);
           formativePointsEarned +
           formativeScores
             .filter((score) => score.missing)
-            .map((score) => 0.8 * score.assignment.maxPoints)
+            .map((score) => 0.8 * score.assignment.points)
             .reduce((a, b) => a + b, 0);
 
         const formativeAverageAfterActionSteps =
@@ -187,12 +196,12 @@ console.log(gradebook);
               },
             ]}
           >
-            <h1 class="text-2xl font-bold">{student.niceName}</h1>
-            <div class="text-gray-700 text-sm">
+            <h1 class="text-2xl font-bold">{student.name}</h1>
+            <div class="text-sm text-gray-700">
               Report generated {new Date().toLocaleString()}
             </div>
 
-            <h2 class="text-lg font-semibold text-fuchsia-700 mt-4">
+            <h2 class="mt-4 text-lg font-semibold text-fuchsia-700">
               Summative
             </h2>
             <ProgressBar
@@ -211,13 +220,13 @@ console.log(gradebook);
                 problemBullets={summativeUnder50.map(
                   (score) =>
                     // Users should be able to choose how asterisks (null) are treated
-                    `${score.assignment.name.replaceAll("&amp;", "&")} ${score.pointsEarned === null ? "(missing)" : `(currently ${Math.round((score.pointsEarned / score.assignment.maxPoints) * 100)}%)`}`,
+                    `${score.assignment.name.replaceAll("&amp;", "&")} ${score.points === null ? "(missing)" : `(currently ${Math.round((score.points / score.assignment.points) * 100)}%)`}`,
                 )}
                 actionResult={`If you earned 80% on each, your overall summative grade would become ${Math.floor(summativeAverageAfterActionSteps * 100)}%.`}
               />
             )}
 
-            <h2 class="text-lg font-semibold text-cyan-700 mt-4">Formative</h2>
+            <h2 class="mt-4 text-lg font-semibold text-cyan-700">Formative</h2>
             <ProgressBar
               color="cyan"
               width={`${0.3 * 0.8 * 100}%`}
@@ -238,7 +247,7 @@ console.log(gradebook);
               />
             )}
 
-            <h2 class="text-lg font-semibold mt-4">Final Exam</h2>
+            <h2 class="mt-4 text-lg font-semibold">Final Exam</h2>
             <ProgressBar
               color="gray"
               width={`${0.2 * 100}%`}

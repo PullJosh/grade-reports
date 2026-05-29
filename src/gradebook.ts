@@ -1,31 +1,46 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-
 export interface Assignment {
-  id: number;
+  id: string;
   name: string;
-  category: string; // Typically "FORM" or "SUM"
+  category: string;
   dueDate: Date;
-  maxPoints: number;
+  points: number;
 }
 
 export interface Student {
-  id: number;
-  skywardName: string;
-  niceName: string;
-  scores: {
-    assignmentId: number;
-    assignment: Assignment;
-    pointsEarned: number | null;
-    missing: boolean;
-    comment: string | null;
-  }[];
+  id: string;
+  name: string;
+  skyward?: {
+    id: string;
+    name: string;
+  };
+  scores: Record<string, Score>;
+}
+
+export interface Score {
+  points: number | null;
+  missing: boolean;
+  comment?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  weight: number;
+  skyward?: {
+    key: string;
+  };
 }
 
 export interface Gradebook {
   students: Student[];
   assignments: Assignment[];
+  categories: Category[];
 }
+
+export const defaultScore: Score = {
+  points: null,
+  missing: false,
+};
 
 function parseCSV(text: string): string[][] {
   return text
@@ -134,15 +149,4 @@ function parseGradebook(cells: string[][]): Gradebook {
   }
 
   return { students, assignments };
-}
-
-export async function loadGradebook(filePath: string): Promise<Gradebook> {
-  const absolutePath = path.resolve(filePath);
-  const file = await fs.readFile(absolutePath);
-  const text = file.toString();
-  const cells = parseCSV(text);
-
-  const gradebook = parseGradebook(cells);
-
-  return gradebook;
 }
