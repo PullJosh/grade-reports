@@ -28,30 +28,44 @@ function passRequirementMessage(targetToPass: number, confident = false) {
 }
 
 function weighting(assignment: Assignment) {
-  // if (assignment.category === "SUM") {
-  //   if (assignment.name.startsWith("Unit 5")) {
-  //     return 0.5;
-  //   }
-  //   if (assignment.name === "Radicals Quiz") {
-  //     return 0.5;
-  //   }
-  //   if (assignment.name === "Unit 8 Test") {
-  //     return 1.25;
-  //   }
-  // }
-  // return 1;
+  if (assignment.category === "SUM") {
+    if (assignment.name.startsWith("Unit 5")) {
+      return 0.5;
+    }
+    if (assignment.name === "Radicals Quiz") {
+      return 0.5;
+    }
+    if (assignment.name === "Unit 6: Graphing Exponentials") {
+      return 1.67;
+    }
+    if (assignment.name === "Unit 6: Geo/Arith. Sequences") {
+      return 0.83;
+    }
+    if (assignment.name === "Unit 8 Test") {
+      return 1.25;
+    }
+    if (assignment.name.startsWith("#145")) {
+      return 0.4;
+    }
+  }
 
   const weightingOverrides: Record<string, number> = {
-    "Unit 6 Project": 0.5,
-    "#084": 0.75,
-    "#092A": 0.75,
-    "#092B": 0.75,
-    "#092C": 0.75,
-    "#096": 0.5,
-    "#101A": 0.5,
-    "#101B": 0.5,
-    "#110": 2.0,
+    "#104": 0.75,
+    "#119": 0.75,
+    "#143": 0.5,
   };
+
+  // const weightingOverrides: Record<string, number> = {
+  //   "Unit 6 Project": 0.5,
+  //   "#084": 0.75,
+  //   "#092A": 0.75,
+  //   "#092B": 0.75,
+  //   "#092C": 0.75,
+  //   "#096": 0.5,
+  //   "#101A": 0.5,
+  //   "#101B": 0.5,
+  //   "#110": 2.0,
+  // };
 
   for (const [assignmentName, weight] of Object.entries(weightingOverrides)) {
     if (assignment.name.startsWith(assignmentName)) {
@@ -83,8 +97,8 @@ console.log(gradebook);
 
         const summativeUnder50 = summativeScores.filter(
           (score) =>
-            score.pointsEarned === null || // Users should be able to choose how asterisks (null) are treated
-            score.pointsEarned / score.assignment.maxPoints < 0.5,
+            (score.pointsEarned === null && !score.assignment.name.startsWith("#145")) || // Users should be able to choose how asterisks (null) are treated
+            (score.pointsEarned !== null && score.pointsEarned / score.assignment.maxPoints < 0.5),
         );
 
         const summativePointsEarned = summativeScores.reduce(
